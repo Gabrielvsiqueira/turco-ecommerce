@@ -1,4 +1,4 @@
-import type { Product } from '@prisma/client';
+import type { ProductView } from '../../data/product-data.js';
 
 /** Schema ProductResponse do YAML. */
 export type ProductResponse = {
@@ -8,12 +8,15 @@ export type ProductResponse = {
   quantidade: number;
 };
 
-/** Mapeia as colunas do banco (name, description, quantity) para os nomes do protocolo. */
-export function presentProduct(product: Product): ProductResponse {
+/**
+ * Mapeia para os nomes do protocolo. "quantidade" é o estoque disponível,
+ * já descontadas as reservas ativas (regra 19).
+ */
+export function presentProduct(product: ProductView): ProductResponse {
   return {
     id: product.id,
     nome: product.name,
     descricao: product.description,
-    quantidade: product.quantity,
+    quantidade: product.available,
   };
 }

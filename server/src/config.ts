@@ -10,4 +10,6 @@ export const config = {
    * linhas (útil para depurar: o painel limpa a tela a cada evento).
    */
   panel: process.env.PAINEL !== 'off',
+  /** Painel/log de atividade. Desligado nos testes automatizados (o Vitest define NODE_ENV=test). */
+  activityLog: process.env.NODE_ENV !== 'test',
 };

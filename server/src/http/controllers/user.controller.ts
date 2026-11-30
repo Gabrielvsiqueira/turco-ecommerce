@@ -22,7 +22,8 @@ export const userController = {
     const data = parseBody(req, userRequest);
     const user = await userService.create(data);
 
-    res.status(201).json(presentUser(user));
+    // Regra 17: caminho do recurso criado (informativo; o cliente usa o id do corpo).
+    res.location(`/api/v1/users/${user.id}`).status(201).json(presentUser(user));
   }) satisfies RequestHandler,
 
   /** GET /api/v1/users/{id} */

@@ -14,7 +14,8 @@ export const sessionController = {
     const data = parseBody(req, loginRequest);
     const session = await sessionService.create(data);
 
-    res.status(201).json(presentSession(session));
+    // Regra 17: no login, o recurso criado é a sessão.
+    res.location(`/api/v1/sessions/${session.id}`).status(201).json(presentSession(session));
   }) satisfies RequestHandler,
 
   /** DELETE /api/v1/sessions/{id} (logout) */

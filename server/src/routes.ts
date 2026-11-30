@@ -4,7 +4,9 @@ import { sessionController } from './http/controllers/session.controller.js';
 import { userController } from './http/controllers/user.controller.js';
 import { authenticate } from './http/middlewares/authenticate.js';
 import { ensureOwnerOrAdmin } from './http/middlewares/ensure-owner-or-admin.js';
+import { orderController } from './http/controllers/order.controller.js';
 import { methodNotAllowed } from './http/middlewares/fallbacks.js';
+import { loadOwnOrder } from './http/middlewares/load-own-order.js';
 import { loadProduct } from './http/middlewares/load-product.js';
 import { loadUser } from './http/middlewares/load-user.js';
 import { requireAdmin } from './http/middlewares/require-admin.js';
@@ -16,6 +18,10 @@ import { validateId } from './http/middlewares/validate-id.js';
  * Rotas públicas (regra 4): POST /sessions e POST /users.
  * As demais passam pela cadeia da regra 10, nesta ordem:
  *   401 token -> 400 id -> 403 permissão -> 404 existe -> (controller) 400 corpo -> 409
+ *
+ * Reservas (regra 22) têm ordem própria:
+ *   /orders/{id}:  401 -> 400 id -> 403 (de outro OU inexistente) -> (controller) 400 corpo -> 409
+ *   POST /orders:  401 -> (controller) 400 corpo -> (service) 404 produto -> 409 estoque
  */
 export const routes = Router();
 
@@ -29,6 +35,12 @@ const userIdChain = [authenticate, validateId, ensureOwnerOrAdmin, loadUser];
  */
 const productReadChain = [authenticate, validateId, loadProduct];
 const productWriteChain = [authenticate, validateId, requireAdmin, loadProduct];
+
+/**
+ * /orders/{id}: só o dono, sem exceção para o ADM. Não há 404: a reserva que
+ * não existe (ou expirou, ou foi cancelada) também não é do dono -> 403.
+ */
+const orderIdChain = [authenticate, validateId, loadOwnOrder];
 
 routes
   .route('/sessions')
@@ -68,4 +80,19 @@ routes
   .put(...productWriteChain, productController.replace)
   .patch(...productWriteChain, productController.update)
   .delete(...productWriteChain, productController.destroy)
+  .all(methodNotAllowed('GET', 'PUT', 'PATCH', 'DELETE'));
+
+routes
+  .route('/orders')
+  .get(authenticate, orderController.index)
+  .post(authenticate, orderController.store)
+  .all(methodNotAllowed('GET', 'POST'));
+
+// PUT e PATCH têm o mesmo corpo e o mesmo efeito: só a quantidade muda.
+routes
+  .route('/orders/:id')
+  .get(...orderIdChain, orderController.show)
+  .put(...orderIdChain, orderController.update)
+  .patch(...orderIdChain, orderController.update)
+  .delete(...orderIdChain, orderController.destroy)
   .all(methodNotAllowed('GET', 'PUT', 'PATCH', 'DELETE'));

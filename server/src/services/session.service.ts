@@ -2,7 +2,7 @@ import bcrypt from 'bcryptjs';
 import { prisma } from '../database/prisma.js';
 import { activityLog } from '../logging/activity-log.js';
 import type { AuthContext, CreatedSession, LoginData } from '../data/session-data.js';
-import { ForbiddenError, InvalidCredentialsError, NotFoundError } from '../errors/api-errors.js';
+import { ForbiddenError, InvalidCredentialsError } from '../errors/api-errors.js';
 import { generateToken, hashToken } from './token.js';
 
 /**
@@ -50,9 +50,9 @@ export const sessionService = {
   },
 
   /**
-   * Logout. Ao contrário de /users/{id}, aqui não dá para saber o dono sem ir
-   * ao banco (o id da sessão não diz de quem ela é), então 403 e 404 saem
-   * da mesma consulta: sessão de outro usuário -> 403; inexistente -> 404.
+   * Logout. Sessão de outro usuário ou inexistente dá 403: uma sessão que não
+   * existe também não pertence ao dono do token, e esta rota nunca devolve 404
+   * (regra 10, protocolo 1.5.0).
    * O usuário pode encerrar qualquer sessão própria, não só a do token atual.
    * Ser ADM não muda nada aqui: sessão de outra pessoa sempre dá 403.
    */
@@ -62,10 +62,7 @@ export const sessionService = {
       select: { userId: true, user: { select: { id: true, name: true, email: true, isAdmin: true } } },
     });
 
-    if (session === null) {
-      throw new NotFoundError('Sessão não encontrada.');
-    }
-    if (session.userId !== auth.userId) {
+    if (session === null || session.userId !== auth.userId) {
       throw new ForbiddenError('Esta sessão não pertence ao usuário autenticado.');
     }
 

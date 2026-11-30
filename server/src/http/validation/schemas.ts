@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { descricao, email, nome, nomeProduto, quantidade, senha } from './rules.js';
+import { descricao, email, nome, nomeProduto, produtoId, quantidade, quantidadeReserva, senha } from './rules.js';
 
 /*
  * Schemas dos corpos de requisição do YAML.
@@ -38,3 +38,12 @@ export const productPatchRequest = z
     (body) => body.nome !== undefined || body.descricao !== undefined || body.quantidade !== undefined,
     'Informe pelo menos um campo: nome, descricao ou quantidade.',
   );
+
+/** OrderRequest (POST /orders): produto e quantidade obrigatórios. */
+export const orderRequest = z.object({ produtoId, quantidade: quantidadeReserva });
+
+/**
+ * OrderUpdateRequest (PUT e PATCH /orders/{id}, mesmo corpo): só a quantidade,
+ * obrigatória. Um produtoId enviado é descartado (regra 7): o produto não muda.
+ */
+export const orderUpdateRequest = z.object({ quantidade: quantidadeReserva });

@@ -3,7 +3,7 @@ import { prisma } from '../database/prisma.js';
 
 /**
  * Painel do console do servidor: quem está logado agora e os últimos eventos
- * (login, logout, cadastro, alteração, exclusão, produtos, erros). Atende o requisito da
+ * (login, logout, cadastro, alteração, exclusão, produtos, reservas, erros). Atende o requisito da
  * entrega 02 de o servidor mostrar a lista de logados sempre atualizada.
  *
  * Dois modos:
@@ -13,13 +13,17 @@ import { prisma } from '../database/prisma.js';
  *   evento seguida de "logados agora", e erros com stack completa.
  *
  * Nunca derruba a requisição: se o painel falhar, só avisa no console.
+ * Nos testes automatizados fica desligado (config.activityLog), menos os erros 500.
  */
 
 /** Quem aparece nos eventos. Serve tanto para o model User quanto para quem fez a ação. */
 export type Who = { id: number; name: string; email: string; isAdmin: boolean };
 
-/** O suficiente do produto para aparecer nos eventos. */
-export type ProductInfo = { id: number; name: string; quantity: number };
+/** O suficiente do produto para aparecer nos eventos (available = estoque disponível). */
+export type ProductInfo = { id: number; name: string; available: number };
+
+/** O suficiente da reserva para aparecer nos eventos. */
+export type OrderInfo = { id: number; quantity: number; productName: string };
 
 type Event = { at: Date; kind: string; detail: string };
 
@@ -71,9 +75,21 @@ export const activityLog = {
   productDeleted: (actor: Who, product: ProductInfo) =>
     record('PRODUTO', `${actorName(actor)} removeu ${describeProduct(product)}`),
 
+  orderCreated: (actor: Who, order: OrderInfo) =>
+    record('RESERVA', `${actorName(actor)} reservou ${describeOrder(order)}`),
+
+  orderUpdated: (actor: Who, order: OrderInfo) =>
+    record('RESERVA', `${actorName(actor)} alterou para ${describeOrder(order)}`),
+
+  orderCanceled: (actor: Who, order: OrderInfo) =>
+    record('RESERVA', `${actorName(actor)} cancelou ${describeOrder(order)}`),
+
+  /** O ADM padrão (protocolo 1.5.0) não existia e foi criado na inicialização. */
+  defaultAdminCreated: (email: string) => record('ADM', `ADM padrão criado (${email})`),
+
   /** Erro inesperado (500). No modo painel, a stack completa só aparece com PAINEL=off. */
   failed: (error: unknown) => {
-    if (!usePanel()) {
+    if (!config.activityLog || !usePanel()) {
       console.error(error);
       return Promise.resolve();
     }
@@ -83,6 +99,10 @@ export const activityLog = {
 };
 
 function record(kind: string, detail: string): Promise<void> {
+  if (!config.activityLog) {
+    return Promise.resolve();
+  }
+
   const event = { at: new Date(), kind, detail };
   events.push(event);
   if (events.length > MAX_EVENTS) {
@@ -168,7 +188,11 @@ function actorName(actor: Who): string {
 }
 
 function describeProduct(product: ProductInfo): string {
-  return `"${product.name}" (id ${product.id}, estoque ${product.quantity})`;
+  return `"${product.name}" (id ${product.id}, estoque ${product.available})`;
+}
+
+function describeOrder(order: OrderInfo): string {
+  return `${order.quantity} × "${order.productName}" (reserva ${order.id})`;
 }
 
 function shortId(id: string): string {

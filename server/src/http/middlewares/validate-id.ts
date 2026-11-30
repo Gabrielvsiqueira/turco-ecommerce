@@ -3,7 +3,7 @@ import { BadRequestError } from '../../errors/api-errors.js';
 
 /**
  * Passo 2 da regra 10 -> 400.
- * O YAML define o id de /users/{id} e de /products/{id} como integer.
+ * O YAML define o id de /users/{id}, /products/{id} e /orders/{id} como integer.
  */
 export const validateId: RequestHandler = (req, res, next) => {
   const raw = String(req.params.id);

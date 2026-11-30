@@ -22,7 +22,8 @@ export const productController = {
     const data = parseBody(req, productRequest);
     const product = await productService.create(data, res.locals.auth);
 
-    res.status(201).json(presentProduct(product));
+    // Regra 17: caminho do recurso criado.
+    res.location(`/api/v1/products/${product.id}`).status(201).json(presentProduct(product));
   }) satisfies RequestHandler,
 
   /** GET /api/v1/products/{id} (qualquer logado): consulta de estoque. */

@@ -19,11 +19,12 @@ model User {
   /// Hash bcrypt. Nunca sai em resposta (regra 11).
   password  String
   /// Papel ADM (exposto como "admin" no protocolo). Nenhuma rota altera este campo:
-  /// ADMs são criados por `npm run db:seed` ou `npm run make-admin`.
+  /// o único ADM é o padrão, criado pelo próprio servidor ao iniciar.
   isAdmin   Boolean   @default(false)
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   sessions  Session[]
+  orders    Order[]
 
   @@map("users")
 }
@@ -51,10 +52,37 @@ model Product {
   name        String
   /// Até 500 caracteres, já com trim. Pode ser "".
   description String
-  /// Quantidade em estoque, inteiro entre 0 e 1.000.000.
+  /// Estoque BRUTO: inclui as unidades presas em reservas ativas.
+  /// O protocolo expõe o estoque disponível (regra 19), calculado como
+  /// quantity - soma das reservas ativas. Assim a expiração devolve o estoque
+  /// sozinha, sem temporizador.
   quantity    Int
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  orders      Order[]
 
   @@map("products")
+}
+
+/// Reserva de pedido (/orders). Só existe a reserva ativa: cancelar apaga a
+/// linha; a expirada fica no banco, mas toda consulta filtra por expiresAt.
+/// O id nunca é reaproveitado (AUTOINCREMENT do SQLite).
+model Order {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  /// Remover o usuário cancela as reservas dele (regra 23a).
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId Int
+  /// Remover o produto cancela as reservas dele (regra 23b).
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// Unidades reservadas, de 1 a 1.000.000.
+  quantity  Int
+  /// Instante da criação truncado para o segundo (regra 20).
+  createdAt DateTime
+  /// createdAt + 180 s. A reserva está ativa enquanto agora < expiresAt.
+  expiresAt DateTime
+
+  @@index([productId, expiresAt])
+  @@index([userId, expiresAt])
+  @@map("orders")
 }

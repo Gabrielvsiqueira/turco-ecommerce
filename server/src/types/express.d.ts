@@ -1,4 +1,6 @@
-import type { Product, User } from '@prisma/client';
+import type { User } from '@prisma/client';
+import type { OrderView } from '../data/order-data.js';
+import type { ProductView } from '../data/product-data.js';
 import type { AuthContext } from '../data/session-data.js';
 
 /**
@@ -14,8 +16,10 @@ declare global {
       targetId: number;
       /** Preenchido por `loadUser`. */
       user: User;
-      /** Preenchido por `loadProduct`. */
-      product: Product;
+      /** Preenchido por `loadProduct` (com o estoque disponível). */
+      product: ProductView;
+      /** Preenchido por `loadOwnOrder`: reserva ativa do dono do token. */
+      order: OrderView;
     }
   }
 }
