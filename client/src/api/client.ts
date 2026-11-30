@@ -3,6 +3,8 @@ import type { paths } from './schema';
 import { apiBaseUrl } from './server-url';
 import type {
   LoginRequest,
+  OrderRequest,
+  OrderUpdateRequest,
   ProductPatchRequest,
   ProductRequest,
   UserPatchRequest,
@@ -86,6 +88,23 @@ export function createApi({ serverUrl, token, onUnauthorized }: Options) {
     /** DELETE /products/{id}: só ADM. */
     deleteProduct: (id: number) =>
       authed(client.DELETE('/products/{id}', { params: { path: { id } } })),
+
+    /** GET /orders: só as reservas ativas do usuário logado (nem o ADM vê as dos outros). */
+    listOrders: () => authed(client.GET('/orders')),
+
+    /** GET /orders/{id}: 403 se a reserva não é do usuário, não existe, expirou ou foi cancelada. */
+    getOrder: (id: number) => authed(client.GET('/orders/{id}', { params: { path: { id } } })),
+
+    /** POST /orders: qualquer usuário logado. 404 = produto não existe; 409 = sem estoque. */
+    createOrder: (body: OrderRequest) => authed(client.POST('/orders', { body })),
+
+    /** PUT /orders/{id}: nova quantidade (o prazo não é renovado). 409 = sem estoque para o aumento. */
+    updateOrder: (id: number, body: OrderUpdateRequest) =>
+      authed(client.PUT('/orders/{id}', { params: { path: { id } }, body })),
+
+    /** DELETE /orders/{id}: cancela e devolve o estoque. */
+    cancelOrder: (id: number) =>
+      authed(client.DELETE('/orders/{id}', { params: { path: { id } } })),
   };
 }
 

@@ -1,6 +1,6 @@
 /**
  * Validação no cliente, espelhando os schemas Email, Senha, Nome, NomeProduto,
- * Descricao e Quantidade do YAML.
+ * Descricao, Quantidade e QuantidadeReserva do YAML.
  *
  * Serve só para dar retorno rápido no formulário: quem decide é o servidor,
  * e o cliente sempre mostra a mensagem que ele devolver.
@@ -63,6 +63,28 @@ export function parseQuantidade(value: string): { value: number } | { error: str
     return { error: 'A quantidade deve ser um número inteiro, sem sinal nem vírgula.' };
   }
   const number = Number(text);
+  if (number > QUANTIDADE_MAXIMA) {
+    return { error: 'A quantidade deve ser no máximo 1.000.000.' };
+  }
+  return { value: number };
+}
+
+/**
+ * QuantidadeReserva: inteiro de 1 a 1.000.000. Zero não vale: para desistir,
+ * o usuário cancela a reserva.
+ */
+export function parseQuantidadeReserva(value: string): { value: number } | { error: string } {
+  const text = value.trim();
+  if (text === '') {
+    return { error: 'Informe quantas unidades reservar.' };
+  }
+  if (!/^\d+$/.test(text)) {
+    return { error: 'A quantidade deve ser um número inteiro, sem sinal nem vírgula.' };
+  }
+  const number = Number(text);
+  if (number < 1) {
+    return { error: 'Reserve pelo menos 1 unidade.' };
+  }
   if (number > QUANTIDADE_MAXIMA) {
     return { error: 'A quantidade deve ser no máximo 1.000.000.' };
   }

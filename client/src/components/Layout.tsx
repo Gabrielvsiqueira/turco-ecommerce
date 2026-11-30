@@ -21,6 +21,7 @@ export function Layout() {
                 Meu perfil
               </NavLink>
               <NavLink to="/produtos">Produtos</NavLink>
+              <NavLink to="/reservas">Minhas reservas</NavLink>
               {admin && <NavLink to="/usuarios">Usuários</NavLink>}
             </nav>
           )}

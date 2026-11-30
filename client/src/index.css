@@ -400,6 +400,39 @@ button:disabled {
   flex-wrap: wrap;
 }
 
+/* Reservas: contagem regressiva a partir do tempo informado pelo servidor. */
+.countdown {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.countdown-big {
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.countdown-low {
+  color: var(--danger);
+}
+
+.countdown-over {
+  color: var(--muted);
+}
+
+.reserve-form {
+  max-width: 20rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 @media (max-width: 520px) {
   .topbar {
     flex-wrap: wrap;

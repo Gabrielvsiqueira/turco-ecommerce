@@ -33,6 +33,7 @@ export interface paths {
                 /** @description Sessão criada com sucesso. */
                 201: {
                     headers: {
+                        Location: components["headers"]["Location"];
                         [name: string]: unknown;
                     };
                     content: {
@@ -109,6 +110,8 @@ export interface paths {
          *     "whitelist" de sessões ativas (ou incluindo-a em uma "blacklist").
          *     O id da URL deve pertencer ao dono do token enviado no header
          *     Authorization; caso contrário, a exclusão é negada.
+         *     Uma sessão que não existe também não pertence ao dono do token e dá
+         *     403 (regra 10).
          *     Após o logout, o token não deve dar acesso a nenhuma rota além de
          *     POST /sessions e POST /users.
          */
@@ -140,17 +143,8 @@ export interface paths {
                         "application/json": components["schemas"]["ErroResponse"];
                     };
                 };
-                /** @description O id da sessão não pertence ao dono do token enviado. */
+                /** @description O id da sessão não pertence ao dono do token enviado, inclusive quando a sessão não existe (para qualquer usuário, ADM incluso). Esta rota nunca devolve 404. */
                 403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ErroResponse"];
-                    };
-                };
-                /** @description Sessão não encontrada. */
-                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -252,8 +246,10 @@ export interface paths {
          *     o servidor deve responder 409 e o cliente deve orientar o usuário a
          *     fazer login em vez de se cadastrar novamente.
          *     Sempre cria um usuário comum ("admin": false). Um campo "admin"
-         *     enviado no corpo é ignorado (regra 7): como cada servidor cria seus
-         *     ADMs fica fora do protocolo.
+         *     enviado no corpo é ignorado (regra 7). Nenhuma rota cria ADM: o ADM
+         *     padrão é criado pelo próprio servidor na inicialização (ver seção
+         *     "ADM padrão" do README). O e-mail do ADM padrão ("adm@teste.com")
+         *     também dá 409, como qualquer e-mail já cadastrado.
          */
         post: {
             parameters: {
@@ -271,6 +267,7 @@ export interface paths {
                 /** @description Usuário criado com sucesso. */
                 201: {
                     headers: {
+                        Location: components["headers"]["Location"];
                         [name: string]: unknown;
                     };
                     content: {
@@ -496,6 +493,8 @@ export interface paths {
          *     A exclusão derruba da whitelist todas as sessões desse usuário —
          *     depois disso, qualquer requisição com esses tokens dá 401. Confirmar
          *     com o usuário antes de chamar essa rota é responsabilidade do cliente.
+         *     Vale também para o ADM padrão, que não tem proteção especial (ver
+         *     seção "ADM padrão" do README).
          */
         delete: {
             parameters: {
@@ -734,6 +733,7 @@ export interface paths {
                 /** @description Produto criado com sucesso. */
                 201: {
                     headers: {
+                        Location: components["headers"]["Location"];
                         [name: string]: unknown;
                     };
                     content: {
@@ -1099,6 +1099,451 @@ export interface paths {
         };
         trace?: never;
     };
+    "/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar minhas reservas ativas
+         * @description Retorna as reservas ativas do dono do token, ordenadas por id
+         *     crescente. Sem paginação. Reservas de outros usuários nunca
+         *     aparecem, nem para o ADM. Reservas expiradas ou canceladas não
+         *     aparecem (regras 18 a 23 do README).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Lista recuperada com sucesso (pode ser vazia). */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderResponse"][];
+                    };
+                };
+                /** @description Token ausente ou inválido. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                500: components["responses"]["ErroInterno"];
+            };
+        };
+        put?: never;
+        /**
+         * Criar reserva de pedido
+         * @description Reserva uma quantidade de um produto por 180 segundos. O estoque do
+         *     produto é descontado imediatamente (a quantidade devolvida em
+         *     /products passa a ser o estoque disponível, regra 19). Liberado para
+         *     qualquer usuário autenticado (comum ou ADM). Ordem de validação:
+         *     401 → 400 (corpo) → 404 (produto) → 409 (estoque insuficiente),
+         *     regra 22.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OrderRequest"];
+                };
+            };
+            responses: {
+                /** @description Reserva criada com sucesso. */
+                201: {
+                    headers: {
+                        Location: components["headers"]["Location"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderResponse"];
+                    };
+                };
+                /** @description Corpo mal formatado, campo obrigatório ausente ou fora das restrições (produtoId inteiro maior ou igual a 1, quantidade inteira de 1 a 1.000.000). Inclui campo com tipo errado ou valor null. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                /** @description Token ausente ou inválido. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                /** @description O produto informado em produtoId não existe. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                /** @description Estoque insuficiente. A quantidade pedida é maior que a quantidade disponível do produto (inclusive quando o estoque é 0). Nada é reservado. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                500: components["responses"]["ErroInterno"];
+            };
+        };
+        delete?: never;
+        /**
+         * Preflight CORS
+         * @description Checagem automática do navegador antes de GET ou POST /orders. Sem token, sem corpo.
+         */
+        options: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Preflight aceito. */
+                204: {
+                    headers: {
+                        "Access-Control-Allow-Origin": components["headers"]["AccessControlAllowOrigin"];
+                        "Access-Control-Allow-Methods": components["headers"]["AccessControlAllowMethods"];
+                        "Access-Control-Allow-Headers": components["headers"]["AccessControlAllowHeaders"];
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Identificador único da reserva */
+                id: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Consultar reserva por ID
+         * @description Retorna os dados da reserva (dados do produto, quantidade reservada
+         *     e tempo restante). A reserva precisa pertencer ao dono do token,
+         *     sem exceção para o ADM; caso contrário a consulta é negada (regra 21).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Identificador único da reserva */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Reserva encontrada com sucesso. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderResponse"];
+                    };
+                };
+                /** @description O id informado na URL não é um número inteiro válido. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                /** @description Token ausente ou inválido. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                /** @description A reserva não pertence ao dono do token, inclusive quando não existe, expirou ou foi cancelada (para qualquer usuário, ADM incluso). Esta rota nunca devolve 404. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                500: components["responses"]["ErroInterno"];
+            };
+        };
+        /**
+         * Atualizar a quantidade da reserva
+         * @description Define a nova quantidade reservada. PUT e PATCH têm o mesmo efeito
+         *     e o mesmo corpo (só a quantidade muda; o produto de uma reserva não
+         *     muda). Reduzir devolve a diferença ao estoque; aumentar exige estoque
+         *     disponível para a diferença, senão 409 e a reserva fica como estava.
+         *     Quantidade igual à atual responde 200 sem mudança. NÃO renova o prazo
+         *     de 180 segundos (regra 20). Só a reserva ativa do dono pode ser
+         *     atualizada (regra 21).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Identificador único da reserva */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OrderUpdateRequest"];
+                };
+            };
+            responses: {
+                /** @description Reserva atualizada com sucesso. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderResponse"];
+                    };
+                };
+                /** @description Corpo mal formatado, quantidade ausente ou fora das restrições, ou id da URL inválido. Inclui campo com tipo errado ou valor null. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                /** @description Token ausente ou inválido. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                /** @description A reserva não pertence ao dono do token, inclusive quando não existe, expirou ou foi cancelada (para qualquer usuário, ADM incluso). Esta rota nunca devolve 404. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                /** @description Estoque insuficiente para o aumento pedido. A reserva permanece com a quantidade anterior. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                500: components["responses"]["ErroInterno"];
+            };
+        };
+        post?: never;
+        /**
+         * Cancelar reserva
+         * @description Cancela a reserva ativa do dono do token. A quantidade reservada
+         *     volta imediatamente ao estoque disponível do produto. Confirmar com
+         *     o usuário antes de chamar essa rota é responsabilidade do cliente.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Identificador único da reserva */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Reserva cancelada com sucesso, sem conteúdo de retorno. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description O id informado na URL não é um número inteiro válido. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                /** @description Token ausente ou inválido. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                /** @description A reserva não pertence ao dono do token, inclusive quando não existe, expirou ou já foi cancelada (para qualquer usuário, ADM incluso). Esta rota nunca devolve 404. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                500: components["responses"]["ErroInterno"];
+            };
+        };
+        /**
+         * Preflight CORS
+         * @description Checagem automática do navegador antes de GET, PUT, PATCH ou DELETE /orders/{id}. Sem token, sem corpo.
+         */
+        options: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Identificador único da reserva */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Preflight aceito. */
+                204: {
+                    headers: {
+                        "Access-Control-Allow-Origin": components["headers"]["AccessControlAllowOrigin"];
+                        "Access-Control-Allow-Methods": components["headers"]["AccessControlAllowMethods"];
+                        "Access-Control-Allow-Headers": components["headers"]["AccessControlAllowHeaders"];
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        head?: never;
+        /**
+         * Atualizar a quantidade da reserva (parcial)
+         * @description Mesmo efeito, corpo e respostas do PUT: o único campo atualizável
+         *     da reserva é a quantidade, e ela é obrigatória (corpo sem quantidade
+         *     dá 400). Existe para clientes que usam PATCH em atualizações
+         *     parciais; todo servidor implementa PUT e PATCH.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Identificador único da reserva */
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OrderUpdateRequest"];
+                };
+            };
+            responses: {
+                /** @description Reserva atualizada com sucesso. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrderResponse"];
+                    };
+                };
+                /** @description Corpo mal formatado, quantidade ausente ou fora das restrições, ou id da URL inválido. Inclui campo com tipo errado ou valor null. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                /** @description Token ausente ou inválido. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                /** @description A reserva não pertence ao dono do token, inclusive quando não existe, expirou ou foi cancelada (para qualquer usuário, ADM incluso). Esta rota nunca devolve 404. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                /** @description Estoque insuficiente para o aumento pedido. A reserva permanece com a quantidade anterior. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErroResponse"];
+                    };
+                };
+                500: components["responses"]["ErroInterno"];
+            };
+        };
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1139,7 +1584,7 @@ export interface components {
              */
             email: string;
             /**
-             * @description true se o usuário é ADM. Só leitura — não é alterado por nenhuma rota.
+             * @description true se o usuário é ADM. Só leitura — não é alterado por nenhuma rota. Clientes decidem as telas de administração por este campo, nunca pelo e-mail nem pelo id.
              * @example false
              */
             admin: boolean;
@@ -1163,10 +1608,69 @@ export interface components {
             /** @example Teclado ABNT2 com switch azul */
             descricao: string;
             /**
-             * @description Quantidade em estoque.
+             * @description Quantidade em estoque. A partir da 1.6.0 é o estoque disponível, já descontadas as reservas ativas (regra 19 do README).
              * @example 15
              */
             quantidade: number;
+        };
+        OrderRequest: {
+            /**
+             * @description Id do produto a reservar.
+             * @example 1
+             */
+            produtoId: number;
+            quantidade: components["schemas"]["QuantidadeReserva"];
+        };
+        /**
+         * @description Usado em PUT e PATCH, com o mesmo efeito: define a nova quantidade
+         *     reservada. O produto de uma reserva não muda: um campo produtoId
+         *     enviado aqui é ignorado (regra 7).
+         */
+        OrderUpdateRequest: {
+            quantidade: components["schemas"]["QuantidadeReserva"];
+        };
+        /**
+         * @description Dados atuais do produto reservado. Não inclui o estoque do produto;
+         *     para isso use GET /products/{id}.
+         */
+        ProdutoDaReserva: {
+            /** @example 1 */
+            id: number;
+            /** @example Camarote Sexta */
+            nome: string;
+            /** @example Camarote com 4 lugares */
+            descricao: string;
+        };
+        OrderResponse: {
+            /** @example 1 */
+            id: number;
+            produto: components["schemas"]["ProdutoDaReserva"];
+            /**
+             * @description Unidades reservadas. Não é o estoque do produto.
+             * @example 2
+             */
+            quantidade: number;
+            /**
+             * Format: date-time
+             * @description Instante da criação, em UTC, no formato AAAA-MM-DDTHH:MM:SSZ (sem frações de segundo). Truncado (não arredondado para cima) para o segundo.
+             * @example 2026-11-25T18:30:00Z
+             */
+            criadaEm: string;
+            /**
+             * Format: date-time
+             * @description criadaEm + 180 segundos, no mesmo formato. A reserva deixa de existir a partir deste instante (regra 20).
+             * @example 2026-11-25T18:33:00Z
+             */
+            expiraEm: string;
+            /**
+             * @description Segundos que faltam para expirar, calculados pelo servidor no
+             *     instante da resposta, arredondados para cima. Como a reserva só
+             *     aparece enquanto está ativa, o valor é sempre maior ou igual a 1.
+             *     O cliente usa este valor (e não o relógio do próprio computador)
+             *     para a contagem regressiva.
+             * @example 180
+             */
+            tempoRestanteSegundos: number;
         };
         /**
          * Format: email
@@ -1201,9 +1705,16 @@ export interface components {
         /**
          * @description Quantidade em estoque. Número inteiro JSON entre 0 e 1.000.000.
          *     Decimal (ex.: 1.5), negativo ou texto (ex.: "10") dá 400.
+         *     Ao cadastrar ou atualizar um produto, vale o estoque disponível (regra 19 do README).
          * @example 15
          */
         Quantidade: number;
+        /**
+         * @description Unidades de uma reserva. Número inteiro JSON entre 1 e 1.000.000.
+         *     Zero, decimal (ex.: 1.5), negativo ou texto (ex.: "2") dá 400.
+         * @example 2
+         */
+        QuantidadeReserva: number;
         ErroResponse: {
             /**
              * @description Mensagem legível do erro, pra mostrar ao usuário.
@@ -1232,6 +1743,8 @@ export interface components {
         AccessControlAllowMethods: string;
         /** @description Cabeçalhos permitidos (CORS). */
         AccessControlAllowHeaders: string;
+        /** @description Caminho do recurso criado, começando em /api/v1 e sem esquema nem host, no formato /api/v1/users/{id}, /api/v1/products/{id}, /api/v1/orders/{id} ou /api/v1/sessions/{id}. Informativo, pois o cliente usa o id do corpo da resposta (regra 17 do README). */
+        Location: string;
     };
     pathItems: never;
 }

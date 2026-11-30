@@ -9,6 +9,7 @@ import { useSession } from '../session/session-context';
 import {
   hasErrors,
   parseQuantidade,
+  parseQuantidadeReserva,
   QUANTIDADE_MAXIMA,
   validateDescricao,
   validateNomeProduto,
@@ -47,8 +48,9 @@ export function NewProductPage() {
 
 /**
  * /produtos/:id: GET /products/{id} (consulta de estoque).
- * Usuário comum só vê; o ADM vê o mesmo formulário do cadastro para editar
- * (PATCH só com o que mudou) e pode remover o produto.
+ * Qualquer usuário logado (comum ou ADM) pode reservar o produto.
+ * O ADM vê também o formulário do cadastro para editar (PATCH só com o que
+ * mudou) e pode remover o produto.
  */
 export function ProductDetailsPage() {
   const { id } = useParams();
@@ -183,6 +185,15 @@ function ProductDetails({ productId }: { productId: number }) {
               </p>
             </>
           )}
+
+          <ReserveForm
+            key={version}
+            product={product}
+            disabled={busy}
+            onStart={() => setFeedback(undefined)}
+            onNotFound={() => setNotFound(true)}
+            onOutOfStock={load}
+          />
         </>
       )}
 
@@ -208,6 +219,97 @@ function ProductDetails({ productId }: { productId: number }) {
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * POST /orders: reserva o produto por 3 minutos e leva para a tela da
+ * reserva. 409 = estoque insuficiente (recarrega o estoque); 404 = o produto
+ * foi removido.
+ */
+function ReserveForm({
+  product,
+  disabled,
+  onStart,
+  onNotFound,
+  onOutOfStock,
+}: {
+  product: ProductResponse;
+  disabled: boolean;
+  onStart: () => void;
+  onNotFound: () => void;
+  onOutOfStock: () => void;
+}) {
+  const { api } = useSession();
+  const navigate = useNavigate();
+  const [quantidade, setQuantidade] = useState('1');
+  const [fieldError, setFieldError] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const soldOut = product.quantidade === 0;
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    setError(undefined);
+    onStart();
+
+    const parsed = parseQuantidadeReserva(quantidade);
+    if ('error' in parsed) {
+      setFieldError(parsed.error);
+      return;
+    }
+    setFieldError(undefined);
+
+    setBusy(true);
+    try {
+      const order = await api.createOrder({ produtoId: product.id, quantidade: parsed.value });
+      navigate(`/reservas/${order.id}`, {
+        state: { message: 'Reserva criada. Ela vale por 3 minutos.' },
+      });
+    } catch (err) {
+      setBusy(false);
+      if (!(err instanceof ApiError) || err.status === 401) {
+        return;
+      }
+      if (err.status === 404) {
+        onNotFound();
+        return;
+      }
+      setError(err.message);
+      if (err.status === 409) {
+        onOutOfStock();
+      }
+    }
+  }
+
+  return (
+    <>
+      <h2>Reservar</h2>
+      {error && <Alert kind="error">{error}</Alert>}
+      {soldOut ? (
+        <p className="muted">Sem estoque disponível no momento.</p>
+      ) : (
+        <form onSubmit={handleSubmit} noValidate className="reserve-form">
+          <fieldset disabled={disabled || busy}>
+            <Field
+              label="Unidades"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={product.quantidade}
+              step={1}
+              value={quantidade}
+              onChange={(event) => setQuantidade(event.target.value)}
+              error={fieldError}
+              hint="A reserva segura as unidades por 3 minutos e desconta do estoque na hora."
+            />
+            <button type="submit" className="button-primary">
+              {busy ? 'Reservando…' : 'Reservar'}
+            </button>
+          </fieldset>
+        </form>
+      )}
+    </>
   );
 }
 

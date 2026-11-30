@@ -14,3 +14,6 @@ export type SessionResponse = Schemas['SessionResponse'];
 export type ProductRequest = Schemas['ProductRequest'];
 export type ProductPatchRequest = Schemas['ProductPatchRequest'];
 export type ProductResponse = Schemas['ProductResponse'];
+export type OrderRequest = Schemas['OrderRequest'];
+export type OrderUpdateRequest = Schemas['OrderUpdateRequest'];
+export type OrderResponse = Schemas['OrderResponse'];
