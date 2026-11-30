@@ -6,15 +6,17 @@ qualquer cliente precisa funcionar com o servidor de qualquer colega.
 
 - Protocolo: [repositório](https://github.com/JoseMarra2006/protocolo-cliente-servidor) ·
   [Swagger](https://josemarra2006.github.io/protocolo-cliente-servidor/) · cópia local em
-  `protocolo/protocolo-cliente-servidor.yaml` (v1.3.1)
+  `protocolo/protocolo-cliente-servidor.yaml` (v1.6.0)
 - **O YAML é a fonte da verdade.** Se o código divergir dele, o código está errado.
 
-## O que já funciona (1ª entrega)
+## O que já funciona (entregas 1, 2 e 3)
 
 | Parte | Stack | O que faz |
 | --- | --- | --- |
-| `server/` | Node, Express 5, TypeScript, Prisma 6 (SQLite), zod | API em `/api/v1`: login/logout (`/sessions`) e CRUD do próprio usuário (`/users`) |
-| `client/` | React 19, TypeScript, Vite, react-router, openapi-fetch | Telas de login, cadastro e perfil (ver, editar, sair, excluir conta) |
+| `server/` | Node, Express 5, TypeScript, Prisma 6 (SQLite), zod | API em `/api/v1`: login/logout (`/sessions`), usuários (`/users`, com ADM padrão), produtos com estoque (`/products`) e reservas de pedido de 3 minutos (`/orders`) |
+| `client/` | React 19, TypeScript, Vite, react-router, openapi-fetch | Login, cadastro, perfil, administração de usuários (ADM), produtos e reservas com contagem regressiva |
+
+ADM padrão de todo servidor: `adm@teste.com` / `admin123` (criado na inicialização).
 
 O cliente fala **direto** com o servidor escolhido na tela de login (o seu ou o de um colega). Os dois
 apps não importam código um do outro: o único elo entre eles é o YAML.
@@ -62,6 +64,7 @@ Para testar a API sem o cliente, importe `postman/ecommerce.postman_collection.j
 | `server/` | `npm run build && npm start` | Versão compilada |
 | `server/` | `npm run db:migrate` | Atualiza o banco depois de mudar o `schema.prisma` |
 | `server/` | `npm run db:reset` | Apaga e recria o banco |
+| `server/` | `npm test` | Testes de feature (Vitest + Supertest), num banco separado |
 | `client/` | `npm run gen:api` | Regenera os tipos do cliente depois que o YAML mudar |
 | `server/` e `client/` | `npm run typecheck` | Confere os tipos |
 
@@ -90,8 +93,7 @@ Para testar a API sem o cliente, importe `postman/ecommerce.postman_collection.j
 
 ## Situação
 
-- [x] Servidor com todas as rotas da 1ª entrega
-- [x] Cliente com login, cadastro e perfil
-- [ ] Testes automatizados
+- [x] Servidor com todas as rotas das três entregas (protocolo 1.6.0)
+- [x] Cliente com login, cadastro, perfil, usuários (ADM), produtos e reservas
+- [x] Testes automatizados das reservas e das mudanças da 1.5.0
 - [ ] Teste contra o servidor de um colega
-- [ ] Próximas entregas: produtos, carrinho, pedidos
